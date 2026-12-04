@@ -66,12 +66,12 @@ public class TapAccessibilityService extends AccessibilityService {
     private void sendDirection(int direction){
         int width=getResources().getDisplayMetrics().widthPixels;
         int height=getResources().getDisplayMetrics().heightPixels;
-        float x=direction==StairVision.LEFT?width*.28f:width*.72f;
+        float x=direction==StairVision.TURN?width*.28f:width*.72f;
         Path path=new Path();path.moveTo(x,height*.55f);
         GestureDescription g=new GestureDescription.Builder()
             .addStroke(new GestureDescription.StrokeDescription(path,0,35)).build();
         boolean accepted=dispatchGesture(g,new GestureResultCallback(){
-            @Override public void onCompleted(GestureDescription g){gestures++;status="자동 입력 중 · "+(direction==StairVision.LEFT?"왼쪽":"오른쪽");}
+            @Override public void onCompleted(GestureDescription g){gestures++;status="자동 입력 중 · "+(direction==StairVision.TURN?"회전(왼쪽)":"올라가기(오른쪽)");}
             @Override public void onCancelled(GestureDescription g){status="터치 취소됨 · 게임 화면 확인";}
         },null);
         if(accepted){lastActionAt=android.os.SystemClock.uptimeMillis();}else status="터치 전송 거부됨";

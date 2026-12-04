@@ -43,7 +43,7 @@ public class TapAccessibilityService extends AccessibilityService {
         int width=getResources().getDisplayMetrics().widthPixels,height=getResources().getDisplayMetrics().heightPixels;
         float x=direction==StairVision.TURN?width*.17f:width*.83f;
         Path path=new Path();path.moveTo(x,height*.83f);
-        GestureDescription g=new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path,0,35)).build();
+        GestureDescription g=new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path,0,1)).build();
         boolean accepted=dispatchGesture(g,new GestureResultCallback(){
             @Override public void onCompleted(GestureDescription g){gestures++;status="자동 입력 중 · "+(direction==StairVision.TURN?"회전(왼쪽)":"올라가기(오른쪽)");}
             @Override public void onCancelled(GestureDescription g){status="터치 취소됨 · 게임 화면 확인";}

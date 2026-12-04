@@ -26,7 +26,7 @@ public class TapAccessibilityService extends AccessibilityService {
     public void onCapturedFrame(Bitmap source){
         if(!running||source==null||processing)return;
         long now=android.os.SystemClock.uptimeMillis();
-        if(now-lastFrameAt<95)return;
+        if(now-lastFrameAt<150)return;
         lastFrameAt=now;processing=true;
         final Bitmap frame=source.copy(Bitmap.Config.ARGB_8888,false);
         if(frame==null){processing=false;return;}
@@ -34,7 +34,7 @@ public class TapAccessibilityService extends AccessibilityService {
             try{
                 int dir=StairVision.nextDirection(frame);frames++;
                 if(dir==StairVision.NONE)status="화면 분석 중 · 방향 판단 대기";
-                else if(running&&android.os.SystemClock.uptimeMillis()-lastActionAt>=100)handler.post(()->sendDirection(dir));
+                else if(running&&android.os.SystemClock.uptimeMillis()-lastActionAt>=150)handler.post(()->sendDirection(dir));
             }catch(Exception e){status="분석 오류: "+e.getClass().getSimpleName();}
             finally{frame.recycle();processing=false;}
         });
@@ -55,6 +55,6 @@ public class TapAccessibilityService extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent event){}
     @Override public void onInterrupt(){stopTapping();}
     @Override public void onDestroy(){stopTapping();if(instance==this)instance=null;visionExecutor.shutdownNow();super.onDestroy();}
-    public void startTapping(){if(instance==null){status="접근성 서비스 연결 안 됨";return;}running=true;frames=0;gestures=0;lastActionAt=0;lastFrameAt=0;status=ProjectionCaptureService.active?"100ms 화면 분석 시작":"화면 캡처 연결 필요 · 앱에서 권한 허용";}
+    public void startTapping(){if(instance==null){status="접근성 서비스 연결 안 됨";return;}running=true;StairVision.reset();frames=0;gestures=0;lastActionAt=0;lastFrameAt=0;status=ProjectionCaptureService.active?"100ms 화면 분석 시작":"화면 캡처 연결 필요 · 앱에서 권한 허용";}
     public void stopTapping(){running=false;status="정지됨";}
 }

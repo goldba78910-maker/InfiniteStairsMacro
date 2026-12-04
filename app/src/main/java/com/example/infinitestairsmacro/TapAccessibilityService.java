@@ -42,7 +42,7 @@ public class TapAccessibilityService extends AccessibilityService {
                             if(wrapped!=null) wrapped.recycle();
                             buffer.close();
                             busy=false;
-                            if(running) handler.postDelayed(visionLoop,180);
+                            if(running) handler.postDelayed(visionLoop,100);
                         }
                     }
                     @Override public void onFailure(int errorCode){

@@ -41,6 +41,7 @@ public final class StairVision {
     private static Bitmap upTemplate, blockTemplate;
     private static boolean facingLeft=true;
     private static int[] upGray, blockGray;
+    private static int cachedUpW=-1,cachedBlockW=-1;
     private StairVision(){}
 
     private static Bitmap decode(String data) {
@@ -52,12 +53,12 @@ public final class StairVision {
         if(blockTemplate==null) blockTemplate=decode(BLOCK_B64);
         int uw=Math.max(12,Math.round(108*scale)), uh=Math.max(12,Math.round(100*scale));
         int bw=Math.max(8,Math.round(51*scale)), bh=Math.max(8,Math.round(33*scale));
-        if(upTemplate!=null&&(upTemplate.getWidth()!=uw||upTemplate.getHeight()!=uh))
-            upTemplate=Bitmap.createScaledBitmap(upTemplate,uw,uh,true);
-        if(blockTemplate!=null&&(blockTemplate.getWidth()!=bw||blockTemplate.getHeight()!=bh))
-            blockTemplate=Bitmap.createScaledBitmap(blockTemplate,bw,bh,true);
-        upGray=toGray(upTemplate);
-        blockGray=toGray(blockTemplate);
+        boolean changed=false;
+        if(upTemplate!=null&&(upTemplate.getWidth()!=uw||upTemplate.getHeight()!=uh)) { upTemplate=Bitmap.createScaledBitmap(upTemplate,uw,uh,true); changed=true; }
+        if(blockTemplate!=null&&(blockTemplate.getWidth()!=bw||blockTemplate.getHeight()!=bh)) { blockTemplate=Bitmap.createScaledBitmap(blockTemplate,bw,bh,true); changed=true; }
+        if(upGray==null||blockGray==null||cachedUpW!=uw||cachedBlockW!=bw||changed) {
+            upGray=toGray(upTemplate); blockGray=toGray(blockTemplate); cachedUpW=uw; cachedBlockW=bw;
+        }
     }
 
     public static synchronized int nextDirection(Bitmap frame) {

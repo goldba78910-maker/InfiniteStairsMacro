@@ -8,7 +8,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
-import android.widget.Button;
+import android.widget.Button;\nimport android.widget.EditText;\nimport android.text.InputType;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 

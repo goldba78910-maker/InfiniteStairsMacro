@@ -14,3 +14,6 @@ The GitHub Actions workflow builds a debug APK on pushes to main. Download it fr
 4. Return to the app, start the floating panel, open the game, and use Start/Stop.
 
 This app only sends taps while you explicitly start it. Stop immediately if the game behaves unexpectedly.
+
+
+Build automation is configured in `.github/workflows/build-apk.yml`.

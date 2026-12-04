@@ -59,7 +59,7 @@ public class ProjectionCaptureService extends Service {
             byte[] bytes=new byte[b.remaining()];b.get(bytes);
             long now=SystemClock.uptimeMillis();
             if(recording && now-lastRecordFrame>=66){Bitmap full=toBitmap(bytes,w,h,pixel,row);if(full!=null){drawEncoderFrame(full);full.recycle();}lastRecordFrame=now;}
-            if(now-lastAnalysisFrame>=95){lastAnalysisFrame=now;Bitmap small=toHalfBitmap(bytes,w,h,pixel,row);if(small!=null){TapAccessibilityService s=TapAccessibilityService.instance;if(s!=null)s.onCapturedFrame(small);small.recycle();}}
+            lastAnalysisFrame=now;Bitmap small=toHalfBitmap(bytes,w,h,pixel,row);if(small!=null){TapAccessibilityService s=TapAccessibilityService.instance;if(s!=null)s.onCapturedFrame(small);small.recycle();}
         }catch(Exception e){lastError="프레임 처리 오류: "+e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());android.util.Log.e("StairMacroCapture","프레임 처리 실패",e);}finally{if(image!=null)image.close();}
     }
     private Bitmap toBitmap(byte[] bytes,int w,int h,int pixel,int row){

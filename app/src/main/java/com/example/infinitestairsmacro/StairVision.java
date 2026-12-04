@@ -91,13 +91,23 @@ public final class StairVision {
         boolean leftFound=match(gray,sw,sh,blockGray,blockTemplate.getWidth(),blockTemplate.getHeight(),left,.50f);
         boolean rightFound=match(gray,sw,sh,blockGray,blockTemplate.getWidth(),blockTemplate.getHeight(),right,.50f);
 
+        // After a turn, either side may be detected first because the animation
+        // and template position can lag behind the input. Re-synchronize from
+        // whichever side is visible instead of waiting forever for one side.
+        if(awaitingNewSide) {
+            if(leftFound || rightFound) {
+                facingLeft = leftFound;
+                missingActiveFrames=0;
+                awaitingNewSide=false;
+                return CLIMB;
+            }
+            return NONE;
+        }
         boolean activeSideFound=facingLeft?leftFound:rightFound;
         if(activeSideFound) {
             missingActiveFrames=0;
-            awaitingNewSide=false;
             return CLIMB;
         }
-        if(awaitingNewSide) return NONE;
         missingActiveFrames++;
         if(missingActiveFrames>=2) {
             facingLeft=!facingLeft;

@@ -26,7 +26,6 @@ public class TapAccessibilityService extends AccessibilityService {
     public void onCapturedFrame(Bitmap source){
         if(!running||source==null||processing)return;
         long now=android.os.SystemClock.uptimeMillis();
-        if(now-lastFrameAt<150)return;
         lastFrameAt=now;processing=true;
         final Bitmap frame=source.copy(Bitmap.Config.ARGB_8888,false);
         if(frame==null){processing=false;return;}
@@ -34,7 +33,7 @@ public class TapAccessibilityService extends AccessibilityService {
             try{
                 int dir=StairVision.nextDirection(frame);frames++;
                 if(dir==StairVision.NONE)status="화면 분석 중 · 방향 판단 대기";
-                else if(running&&android.os.SystemClock.uptimeMillis()-lastActionAt>=150)handler.post(()->sendDirection(dir));
+                else if(running)handler.post(()->sendDirection(dir));
             }catch(Exception e){status="분석 오류: "+e.getClass().getSimpleName();}
             finally{frame.recycle();processing=false;}
         });

@@ -20,3 +20,6 @@ Build automation is configured in `.github/workflows/build-apk.yml`.
 
 
 AI preview: on-device screenshot analysis prototype; it is experimental and needs real-game validation.
+
+
+AI screenshot analysis polling interval: 100 ms (0.1 seconds). This is a target interval; actual cadence depends on screenshot processing and device performance.

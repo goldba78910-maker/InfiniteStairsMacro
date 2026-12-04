@@ -2,7 +2,6 @@ package com.example.infinitestairsmacro;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.Color;
 import android.graphics.Rect;
 import android.util.Base64;
 
@@ -41,6 +40,7 @@ public final class StairVision {
             "I7015tejZzrSe6Mxa9sAXAAsLy75PtMAAAAASUVORK5CYII=";
     private static Bitmap upTemplate, blockTemplate;
     private static boolean facingLeft=true;
+    private static int[] upGray, blockGray;
     private StairVision(){}
 
     private static Bitmap decode(String data) {
@@ -56,6 +56,8 @@ public final class StairVision {
             upTemplate=Bitmap.createScaledBitmap(upTemplate,uw,uh,true);
         if(blockTemplate!=null&&(blockTemplate.getWidth()!=bw||blockTemplate.getHeight()!=bh))
             blockTemplate=Bitmap.createScaledBitmap(blockTemplate,bw,bh,true);
+        upGray=toGray(upTemplate);
+        blockGray=toGray(blockTemplate);
     }
 
     public static synchronized int nextDirection(Bitmap frame) {
@@ -63,11 +65,17 @@ public final class StairVision {
         // The reference project targets 720x1280. Capture is downscaled by 2.
         float scale=frame.getWidth()/720f;
         init(scale);
-        if(upTemplate==null||blockTemplate==null)return NONE;
+        if(upTemplate==null||blockTemplate==null||upGray==null||blockGray==null)return NONE;
+        int sw=frame.getWidth(), sh=frame.getHeight();
+        int[] pixels=new int[sw*sh];
+        frame.getPixels(pixels,0,sw,0,0,sw,sh);
+        int[] gray=new int[pixels.length];
+        for(int i=0;i<pixels.length;i++){int p=pixels[i];gray[i]=(((p>>16)&255)*30+((p>>8)&255)*59+(p&255)*11)/100;}
+        pixels=null;
 
         // Search lower gameplay area for the actual climb-button image anchor.
         Rect search=new Rect(0,(int)(frame.getHeight()*.58f),frame.getWidth(),frame.getHeight());
-        Point up=findBest(frame,upTemplate,search,3,58);
+        Point up=findBest(gray,sw,sh,upGray,upTemplate.getWidth(),upTemplate.getHeight(),search,3,58);
         if(up==null)return NONE;
 
         int roiW=Math.max(8,Math.round(75*scale));
@@ -77,8 +85,8 @@ public final class StairVision {
                 up.x-Math.round(365*scale)+roiW,triggerY+roiH);
         Rect right=new Rect(up.x-Math.round(147*scale),triggerY,
                 up.x-Math.round(147*scale)+roiW,triggerY+roiH);
-        boolean leftFound=match(frame,blockTemplate,left,.50f);
-        boolean rightFound=match(frame,blockTemplate,right,.50f);
+        boolean leftFound=match(gray,sw,sh,blockGray,blockTemplate.getWidth(),blockTemplate.getHeight(),left,.50f);
+        boolean rightFound=match(gray,sw,sh,blockGray,blockTemplate.getWidth(),blockTemplate.getHeight(),right,.50f);
 
         boolean activeSideFound=facingLeft?leftFound:rightFound;
         if(!activeSideFound) {
@@ -90,37 +98,44 @@ public final class StairVision {
 
     private static final class Point { final int x,y; Point(int x,int y){this.x=x;this.y=y;} }
 
-    private static Point findBest(Bitmap src,Bitmap tpl,Rect area,int step,int maxMeanError) {
-        area.intersect(new Rect(0,0,src.getWidth(),src.getHeight()));
-        if(area.width()<tpl.getWidth()||area.height()<tpl.getHeight())return null;
-        double best=1e9;int bx=-1,by=-1;
-        // Sparse grayscale SAD keeps the per-frame work light on a phone.
-        for(int y=area.top;y<=area.bottom-tpl.getHeight();y+=step) {
-            for(int x=area.left;x<=area.right-tpl.getWidth();x+=step) {
-                double d=graySad(src,tpl,x,y,3);
-                if(d<best){best=d;bx=x;by=y;}
-            }
-        }
-        return bx<0||best>maxMeanError?null:new Point(bx+tpl.getWidth()/2,by+tpl.getHeight()/2);
+    private static int[] toGray(Bitmap bitmap) {
+        if(bitmap==null)return null;
+        int w=bitmap.getWidth(),h=bitmap.getHeight();
+        int[] px=new int[w*h],out=new int[w*h];
+        bitmap.getPixels(px,0,w,0,0,w,h);
+        for(int i=0;i<px.length;i++){int p=px[i];out[i]=(((p>>16)&255)*30+((p>>8)&255)*59+(p&255)*11)/100;}
+        return out;
     }
 
-    private static boolean match(Bitmap src,Bitmap tpl,Rect area,float minConfidence) {
-        area.intersect(new Rect(0,0,src.getWidth(),src.getHeight()));
-        if(area.width()<tpl.getWidth()||area.height()<tpl.getHeight())return false;
+    private static Point findBest(int[] src,int sw,int sh,int[] tpl,int tw,int th,Rect area,int step,int maxMeanError) {
+        area.intersect(new Rect(0,0,sw,sh));
+        if(area.width()<tw||area.height()<th)return null;
+        double best=1e9;int bx=-1,by=-1;
+        for(int y=area.top;y<=area.bottom-th;y+=step)
+            for(int x=area.left;x<=area.right-tw;x+=step) {
+                double d=graySad(src,sw,tpl,tw,th,x,y,3);
+                if(d<best){best=d;bx=x;by=y;}
+            }
+        return bx<0||best>maxMeanError?null:new Point(bx+tw/2,by+th/2);
+    }
+
+    private static boolean match(int[] src,int sw,int sh,int[] tpl,int tw,int th,Rect area,float minConfidence) {
+        area.intersect(new Rect(0,0,sw,sh));
+        if(area.width()<tw||area.height()<th)return false;
         double best=1e9;
-        for(int y=area.top;y<=area.bottom-tpl.getHeight();y+=2)
-            for(int x=area.left;x<=area.right-tpl.getWidth();x+=2)
-                best=Math.min(best,graySad(src,tpl,x,y,1));
+        for(int y=area.top;y<=area.bottom-th;y+=2)
+            for(int x=area.left;x<=area.right-tw;x+=2) {
+                double d=graySad(src,sw,tpl,tw,th,x,y,1);
+                if(d<best)best=d;
+            }
         return best<=255.0*(1.0-minConfidence);
     }
 
-    private static double graySad(Bitmap a,Bitmap b,int ox,int oy,int sample) {
+    private static double graySad(int[] src,int stride,int[] tpl,int tw,int th,int ox,int oy,int sample) {
         long sum=0;int count=0;
-        for(int y=0;y<b.getHeight();y+=sample)for(int x=0;x<b.getWidth();x+=sample) {
-            int ca=a.getPixel(ox+x,oy+y),cb=b.getPixel(x,y);
-            int ga=(Color.red(ca)*30+Color.green(ca)*59+Color.blue(ca)*11)/100;
-            int gb=(Color.red(cb)*30+Color.green(cb)*59+Color.blue(cb)*11)/100;
-            sum+=Math.abs(ga-gb);count++;
+        for(int y=0;y<th;y+=sample) {
+            int si=(oy+y)*stride+ox,ti=y*tw;
+            for(int x=0;x<tw;x+=sample){sum+=Math.abs(src[si+x]-tpl[ti+x]);count++;}
         }
         return count==0?255.0:(double)sum/count;
     }

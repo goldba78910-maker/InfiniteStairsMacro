@@ -18,6 +18,7 @@ import java.util.Locale;
 
 public class ProjectionCaptureService extends Service {
     public static volatile boolean active=false;
+    public static volatile String lastError="";
     public static volatile ProjectionCaptureService instance;
     private MediaProjection projection;
     private VirtualDisplay display;
@@ -37,17 +38,17 @@ public class ProjectionCaptureService extends Service {
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         if(intent==null)return START_NOT_STICKY;
         int code=intent.getIntExtra("resultCode",0);Intent data=intent.getParcelableExtra("data");
-        if(data==null){stopSelf();return START_NOT_STICKY;}
+        if(data==null){lastError="화면 권한 데이터가 없습니다. 권한을 다시 허용하세요.";stopSelf();return START_NOT_STICKY;}
         Notification n=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"capture").setContentTitle("계단 매크로 화면 연결").setContentText("화면 분석 및 녹화 준비").setSmallIcon(android.R.drawable.ic_menu_view).build():new Notification.Builder(this).setContentTitle("계단 매크로 화면 연결").setSmallIcon(android.R.drawable.ic_menu_view).build();
         if(Build.VERSION.SDK_INT>=29)startForeground(77,n,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);else startForeground(77,n);
         try{
-            MediaProjectionManager m=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);projection=m.getMediaProjection(code,data);
+            MediaProjectionManager m=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);lastError="";projection=m.getMediaProjection(code,data);
             projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){active=false;stopSelf();}},handler);
             android.util.DisplayMetrics dm=getResources().getDisplayMetrics();screenWidth=dm.widthPixels;screenHeight=dm.heightPixels;density=dm.densityDpi;
             reader=ImageReader.newInstance(screenWidth,screenHeight,android.graphics.PixelFormat.RGBA_8888,3);
             reader.setOnImageAvailableListener(this::consume,handler);
             display=projection.createVirtualDisplay("StairMacroCapture",screenWidth,screenHeight,density,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,handler);active=true;
-        }catch(Exception e){active=false;stopSelf();}
+        }catch(Exception e){active=false;lastError=e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());android.util.Log.e("StairMacroCapture","MediaProjection 시작 실패",e);stopSelf();}
         return START_NOT_STICKY;
     }
     private void consume(ImageReader r){
@@ -59,7 +60,7 @@ public class ProjectionCaptureService extends Service {
             long now=SystemClock.uptimeMillis();
             if(recording && now-lastRecordFrame>=66){Bitmap full=toBitmap(bytes,w,h,pixel,row);if(full!=null){drawEncoderFrame(full);full.recycle();}lastRecordFrame=now;}
             if(now-lastAnalysisFrame>=95){lastAnalysisFrame=now;Bitmap small=toHalfBitmap(bytes,w,h,pixel,row);if(small!=null){TapAccessibilityService s=TapAccessibilityService.instance;if(s!=null)s.onCapturedFrame(small);small.recycle();}}
-        }catch(Exception ignored){}finally{if(image!=null)image.close();}
+        }catch(Exception e){lastError="프레임 처리 오류: "+e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());android.util.Log.e("StairMacroCapture","프레임 처리 실패",e);}finally{if(image!=null)image.close();}
     }
     private Bitmap toBitmap(byte[] bytes,int w,int h,int pixel,int row){
         int[] colors=new int[w*h];for(int y=0;y<h;y++){int base=y*row;for(int x=0;x<w;x++){int i=base+x*pixel;if(i+3<bytes.length){int rr=bytes[i]&255,gg=bytes[i+1]&255,bb=bytes[i+2]&255,aa=bytes[i+3]&255;colors[y*w+x]=(aa<<24)|(rr<<16)|(gg<<8)|bb;}}}

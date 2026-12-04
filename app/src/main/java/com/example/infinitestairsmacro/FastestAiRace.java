@@ -16,10 +16,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class FastestAiRace {
     public interface Callback { void onResult(int direction,String source,String detail); }
     public static final int WAIT=0, TURN=1, CLIMB=2;
-    private static final ExecutorService POOL=Executors.newFixedThreadPool(3);
+    private static final ExecutorService POOL=Executors.newFixedThreadPool(2);
     private FastestAiRace(){}
 
-    public static void race(Bitmap frame,String openAiKey,String geminiKey,String grokKey,Callback cb){
+    public static void race(Bitmap frame,String openAiKey,String geminiKey,Callback cb){
         try{
             int w=Math.min(512,frame.getWidth()),h=Math.max(1,frame.getHeight()*w/frame.getWidth());
             Bitmap scaled=Bitmap.createScaledBitmap(frame,w,h,true);
@@ -27,24 +27,24 @@ public final class FastestAiRace {
             final String b64=Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
             final AtomicBoolean won=new AtomicBoolean(false);
             final java.util.concurrent.atomic.AtomicInteger failed=new java.util.concurrent.atomic.AtomicInteger(0);
-            final String[] errors=new String[3];
-            String[] names={"ChatGPT","Gemini","Grok"};
-            String[] keys={openAiKey,geminiKey,grokKey};
-            for(int i=0;i<3;i++){
+            final String[] errors=new String[2];
+            String[] names={"ChatGPT","Gemini"};
+            String[] keys={openAiKey,geminiKey};
+            for(int i=0;i<2;i++){
                 final int idx=i;
                 if(keys[i]==null||keys[i].trim().isEmpty()){errors[i]=names[i]+" 키 없음";failed.incrementAndGet();continue;}
                 POOL.execute(()->{
                     try{
-                        int d=idx==0?openAi(b64,keys[idx]):idx==1?gemini(b64,keys[idx]):grok(b64,keys[idx]);
+                        int d=idx==0?openAi(b64,keys[idx]):gemini(b64,keys[idx]);
                         if(d!=WAIT && won.compareAndSet(false,true)) cb.onResult(d,names[idx],names[idx]+" 응답이 가장 먼저 도착");
                         else if(d==WAIT) errors[idx]=names[idx]+": WAIT";
                     }catch(Exception e){errors[idx]=names[idx]+": "+e.getMessage();}
                     finally{
-                        if(failed.incrementAndGet()==3 && !won.get()) cb.onResult(WAIT,"없음",errors[0]+" / "+errors[1]+" / "+errors[2]);
+                        if(failed.incrementAndGet()==2 && !won.get()) cb.onResult(WAIT,"없음",errors[0]+" / "+errors[1]+" / "+errors[2]);
                     }
                 });
             }
-            if(failed.get()==3&&!won.get())cb.onResult(WAIT,"없음",errors[0]+" / "+errors[1]+" / "+errors[2]);
+            if(failed.get()==2&&!won.get())cb.onResult(WAIT,"없음",errors[0]+" / "+errors[1]+" / "+errors[2]);
         }catch(Exception e){cb.onResult(WAIT,"오류",e.toString());}
     }
     private static String ask(String endpoint,String key,JSONObject body)throws Exception{
@@ -70,13 +70,6 @@ public final class FastestAiRace {
         JSONArray msgs=new JSONArray();JSONObject msg=new JSONObject();msg.put("role","user");JSONArray content=new JSONArray();
         JSONObject t=new JSONObject();t.put("type","text");t.put("text",prompt());content.put(t);content.put(imageUrlPart(b64));msg.put("content",content);msgs.put(msg);body.put("messages",msgs);
         JSONObject r=new JSONObject(ask("https://api.openai.com/v1/chat/completions",key,body));
-        return parse(r.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content"));
-    }
-    private static int grok(String b64,String key)throws Exception{
-        JSONObject body=new JSONObject();body.put("model","grok-4.7");body.put("max_tokens",12);body.put("temperature",0);
-        JSONArray msgs=new JSONArray();JSONObject msg=new JSONObject();msg.put("role","user");JSONArray content=new JSONArray();
-        JSONObject t=new JSONObject();t.put("type","text");t.put("text",prompt());content.put(t);content.put(imageUrlPart(b64));msg.put("content",content);msgs.put(msg);body.put("messages",msgs);
-        JSONObject r=new JSONObject(ask("https://api.x.ai/v1/chat/completions",key,body));
         return parse(r.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content"));
     }
     private static int gemini(String b64,String key)throws Exception{

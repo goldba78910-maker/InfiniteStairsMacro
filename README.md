@@ -17,3 +17,6 @@ This app only sends taps while you explicitly start it. Stop immediately if the 
 
 
 Build automation is configured in `.github/workflows/build-apk.yml`.
+
+
+AI preview: on-device screenshot analysis prototype; it is experimental and needs real-game validation.

@@ -92,9 +92,7 @@ public class ProjectionCaptureService extends Service {
     private void drainEncoder(boolean end){
         if(encoder==null)return;
         if(end)try{encoder.signalEndOfInputStream();}catch(Exception ignored){}
-        while(true){
-            int index=encoder.dequeueOutputBuffer(bufferInfo,0);
-            if(index==MediaCodec.INFO_TRY_AGAIN_LATER){if(!end)break;else break;}
+        long deadline=SystemClock.uptimeMillis()+(end?1500:0);\n        while(true){\n            int index=encoder.dequeueOutputBuffer(bufferInfo,end?10000:0);\n            if(index==MediaCodec.INFO_TRY_AGAIN_LATER){if(!end||SystemClock.uptimeMillis()>=deadline)break;else continue;}
             if(index==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED){if(muxerStarted)throw new IllegalStateException("format changed twice");videoTrack=muxer.addTrack(encoder.getOutputFormat());muxer.start();muxerStarted=true;}
             else if(index>=0){ByteBuffer out=encoder.getOutputBuffer(index);if(out!=null&&bufferInfo.size>0&&muxerStarted&&(bufferInfo.flags&MediaCodec.BUFFER_FLAG_CODEC_CONFIG)==0){out.position(bufferInfo.offset);out.limit(bufferInfo.offset+bufferInfo.size);muxer.writeSampleData(videoTrack,out,bufferInfo);}encoder.releaseOutputBuffer(index,false);if((bufferInfo.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0)break;}
         }

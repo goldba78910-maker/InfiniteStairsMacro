@@ -51,16 +51,16 @@ public class TapAccessibilityService extends AccessibilityService {
                             if(wrapped!=null) wrapped.recycle();
                             if(buffer!=null) buffer.close();
                             busy=false;
-                            if(running) handler.postDelayed(visionLoop,100);
+                            if(running) handler.postDelayed(visionLoop,400);
                         }
                     }
                     @Override public void onFailure(int errorCode){
-                        status="화면 캡처 실패 · 오류 "+errorCode+" (접근성 권한 확인)";
+                        status=errorCode==3?"캡처 간격이 너무 짧음 · 재시도 중":errorCode==2?"접근성 캡처 권한 없음":"화면 캡처 실패 · 오류 "+errorCode;
                         busy=false;
-                        if(running) handler.postDelayed(visionLoop,700);
+                        if(running) handler.postDelayed(visionLoop,errorCode==3?450:900);
                     }
                 });
-            }catch(Exception e){status="캡처 요청 실패: "+e.getClass().getSimpleName();busy=false;if(running)handler.postDelayed(this,700);}
+            }catch(Exception e){status="캡처 요청 실패: "+e.getClass().getSimpleName();busy=false;if(running)handler.postDelayed(this,900);}
         }
     };
     private void sendDirection(int direction){

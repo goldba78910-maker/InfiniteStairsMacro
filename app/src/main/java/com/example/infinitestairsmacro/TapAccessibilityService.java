@@ -27,15 +27,14 @@ public class TapAccessibilityService extends AccessibilityService {
         android.content.SharedPreferences prefs=getSharedPreferences("ai_keys",MODE_PRIVATE);
         String openAi=prefs.getString("openai","");
         String gemini=prefs.getString("gemini","");
-        String grok=prefs.getString("grok","");
-        if(openAi.isEmpty()&&gemini.isEmpty()&&grok.isEmpty()){status="ChatGPT/Gemini/Grok API 키를 먼저 입력하세요";return;}
+        if(openAi.isEmpty()&&gemini.isEmpty()){status="ChatGPT 또는 Gemini API 키를 입력하세요";return;}
         processing=true;
         final Bitmap frame=source.copy(Bitmap.Config.ARGB_8888,false);
         if(frame==null){processing=false;return;}
         frames++;
         visionExecutor.execute(()->{
             try{
-                FastestAiRace.race(frame,openAi,gemini,grok,(direction,provider,detail)->{
+                FastestAiRace.race(frame,openAi,gemini,(direction,provider,detail)->{
                     if(!frame.isRecycled())frame.recycle();
                     processing=false;
                     status=detail;
@@ -48,7 +47,7 @@ public class TapAccessibilityService extends AccessibilityService {
         if(!running||gesturePending)return;
         gesturePending=true;
         int width=getResources().getDisplayMetrics().widthPixels,height=getResources().getDisplayMetrics().heightPixels;
-        float x=direction==GrokVision.TURN?width*.17f:width*.83f;
+        float x=direction==FastestAiRace.TURN?width*.17f:width*.83f;
         Path path=new Path();path.moveTo(x,height*.83f);
         GestureDescription g=new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path,0,40)).build();
         boolean accepted=dispatchGesture(g,new GestureResultCallback(){
@@ -61,6 +60,6 @@ public class TapAccessibilityService extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent event){}
     @Override public void onInterrupt(){stopTapping();}
     @Override public void onDestroy(){stopTapping();if(instance==this)instance=null;visionExecutor.shutdownNow();super.onDestroy();}
-    public void startTapping(){if(instance==null){status="접근성 서비스 연결 안 됨";return;}running=true;frames=0;gestures=0;status=ProjectionCaptureService.active?"Grok 4.7 화면 분석 시작":"화면 캡처 연결 필요 · 앱에서 권한 허용";}
+    public void startTapping(){if(instance==null){status="접근성 서비스 연결 안 됨";return;}running=true;frames=0;gestures=0;status=ProjectionCaptureService.active?"ChatGPT + Gemini 분석 시작":"화면 캡처 연결 필요 · 앱에서 권한 허용";}
     public void stopTapping(){running=false;gesturePending=false;status="정지됨";}
 }

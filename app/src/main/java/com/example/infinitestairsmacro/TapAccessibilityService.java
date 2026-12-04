@@ -49,7 +49,11 @@ public class TapAccessibilityService extends AccessibilityService {
             @Override public void onCompleted(GestureDescription g){gesturePending=false;gestures++;status="자동 입력 중 · "+(direction==StairVision.TURN?"회전(왼쪽)":"올라가기(오른쪽)");}
             @Override public void onCancelled(GestureDescription g){gesturePending=false;status="터치 취소됨 · 게임 화면 확인";}
         },null);
-        if(accepted)lastActionAt=android.os.SystemClock.uptimeMillis();else {gesturePending=false;status="터치 전송 거부됨";}
+        if(accepted){
+            lastActionAt=android.os.SystemClock.uptimeMillis();
+            // Release the gate quickly; accessibility completion callbacks can be delayed.
+            handler.postDelayed(()->gesturePending=false,18);
+        }else {gesturePending=false;status="터치 전송 거부됨";}
     }
     @Override protected void onServiceConnected(){super.onServiceConnected();instance=this;status="접근성 서비스 연결됨";}
     @Override public void onAccessibilityEvent(AccessibilityEvent event){}

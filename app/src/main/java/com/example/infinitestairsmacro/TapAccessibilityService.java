@@ -24,21 +24,24 @@ public class TapAccessibilityService extends AccessibilityService {
 
     public void onCapturedFrame(Bitmap source){
         if(!running||source==null||processing)return;
-        String key=getSharedPreferences("grok_config",MODE_PRIVATE).getString("api_key","");
-        if(key.trim().isEmpty()){status="Grok API 키를 앱에서 입력하세요";return;}
+        android.content.SharedPreferences prefs=getSharedPreferences("ai_keys",MODE_PRIVATE);
+        String openAi=prefs.getString("openai","");
+        String gemini=prefs.getString("gemini","");
+        String grok=prefs.getString("grok","");
+        if(openAi.isEmpty()&&gemini.isEmpty()&&grok.isEmpty()){status="ChatGPT/Gemini/Grok API 키를 먼저 입력하세요";return;}
         processing=true;
         final Bitmap frame=source.copy(Bitmap.Config.ARGB_8888,false);
         if(frame==null){processing=false;return;}
+        frames++;
         visionExecutor.execute(()->{
             try{
-                frames++;
-                GrokVision.analyze(frame,key,(direction,detail)->{
-                    frame.recycle();
+                FastestAiRace.race(frame,openAi,gemini,grok,(direction,provider,detail)->{
+                    if(!frame.isRecycled())frame.recycle();
                     processing=false;
                     status=detail;
-                    if(running&&direction!=GrokVision.WAIT)handler.post(()->sendDirection(direction));
+                    if(running&&direction!=FastestAiRace.WAIT)handler.post(()->sendDirection(direction));
                 });
-            }catch(Exception e){frame.recycle();processing=false;status="Grok 분석 오류: "+e.getClass().getSimpleName();}
+            }catch(Exception e){if(!frame.isRecycled())frame.recycle();processing=false;status="AI 경쟁 오류: "+e.getClass().getSimpleName();}
         });
     }
     private void sendDirection(int direction){
@@ -49,7 +52,7 @@ public class TapAccessibilityService extends AccessibilityService {
         Path path=new Path();path.moveTo(x,height*.83f);
         GestureDescription g=new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path,0,40)).build();
         boolean accepted=dispatchGesture(g,new GestureResultCallback(){
-            @Override public void onCompleted(GestureDescription g){gesturePending=false;gestures++;status="Grok 4.7 입력 완료 · "+(direction==GrokVision.TURN?"회전":"올라가기");}
+            @Override public void onCompleted(GestureDescription g){gesturePending=false;gestures++;status="AI 입력 완료 · "+(direction==GrokVision.TURN?"회전":"올라가기");}
             @Override public void onCancelled(GestureDescription g){gesturePending=false;status="터치 취소됨 · 게임 화면 확인";}
         },null);
         if(!accepted){gesturePending=false;status="터치 전송 거부됨";}

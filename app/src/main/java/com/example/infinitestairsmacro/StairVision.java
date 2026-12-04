@@ -5,7 +5,7 @@ import android.graphics.Color;
 
 /** Conservative on-device image heuristic. Uncertain frames produce no input. */
 public final class StairVision {
-    public static final int NONE=0, LEFT=1, RIGHT=2;
+    public static final int NONE=0, TURN=1, CLIMB=2;
     private StairVision() {}
     public static int nextDirection(Bitmap frame) {
         if(frame==null || frame.getWidth()<100 || frame.getHeight()<150) return NONE;
@@ -34,6 +34,6 @@ public final class StairVision {
         if(center<0 || best<w*.045f) return NONE;
         float offset=(center-w*.5f)/(w*.5f);
         if(Math.abs(offset)<.10f) return NONE;
-        return offset<0?LEFT:RIGHT;
+        return offset<0?TURN:CLIMB;
     }
 }

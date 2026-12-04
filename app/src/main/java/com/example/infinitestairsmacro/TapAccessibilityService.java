@@ -51,8 +51,8 @@ public class TapAccessibilityService extends AccessibilityService {
         },null);
         if(accepted){
             lastActionAt=android.os.SystemClock.uptimeMillis();
-            // Release the gate quickly; accessibility completion callbacks can be delayed.
-            handler.postDelayed(()->gesturePending=false,18);
+            // Keep the gate until Android confirms completion/cancellation.
+            // A timer here can dispatch overlapping gestures and cancel taps.
         }else {gesturePending=false;status="터치 전송 거부됨";}
     }
     @Override protected void onServiceConnected(){super.onServiceConnected();instance=this;status="접근성 서비스 연결됨";}

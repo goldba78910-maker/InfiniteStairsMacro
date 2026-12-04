@@ -40,6 +40,8 @@ public final class StairVision {
             "I7015tejZzrSe6Mxa9sAXAAsLy75PtMAAAAASUVORK5CYII=";
     private static Bitmap upTemplate, blockTemplate;
     private static boolean facingLeft=true;
+    private static int missingActiveFrames=0;
+    private static boolean awaitingNewSide=false;
     private static int[] upGray, blockGray;
     private static int cachedUpW=-1,cachedBlockW=-1;
     private StairVision(){}
@@ -90,11 +92,20 @@ public final class StairVision {
         boolean rightFound=match(gray,sw,sh,blockGray,blockTemplate.getWidth(),blockTemplate.getHeight(),right,.50f);
 
         boolean activeSideFound=facingLeft?leftFound:rightFound;
-        if(!activeSideFound) {
+        if(activeSideFound) {
+            missingActiveFrames=0;
+            awaitingNewSide=false;
+            return CLIMB;
+        }
+        if(awaitingNewSide) return NONE;
+        missingActiveFrames++;
+        if(missingActiveFrames>=2) {
             facingLeft=!facingLeft;
+            missingActiveFrames=0;
+            awaitingNewSide=true;
             return TURN;
         }
-        return CLIMB;
+        return NONE;
     }
 
     private static final class Point { final int x,y; Point(int x,int y){this.x=x;this.y=y;} }
@@ -141,5 +152,5 @@ public final class StairVision {
         return count==0?255.0:(double)sum/count;
     }
 
-    public static synchronized void reset(){facingLeft=true;}
+    public static synchronized void reset(){facingLeft=true;missingActiveFrames=0;awaitingNewSide=false;}
 }
